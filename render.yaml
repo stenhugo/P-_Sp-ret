@@ -1,0 +1,10 @@
+# Render Blueprint: skapar en gratis webbtjänst för På spåret.
+services:
+  - type: web
+    name: pa-sparet
+    runtime: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeploy: true

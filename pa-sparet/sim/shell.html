@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>På spåret – testläge</title>
+<meta name="claude:search" content="Testläge för På spåret-appen: en host och flera lag visas sida vid sida som separata skärmar i samma sida. Man skapar en grupp, låter lagen gå med, stegar nivåerna 10, 8, 6, 4, 2, låser in svar och delar ut poäng, precis som i den riktiga appen men utan server. Frågesport, resmålsgissning, sällskapsspel.">
+<style>
+  /* VOICE: lekfull men saklig, som en tågperrong en kväll
+     IDEA: en perrong där varje skärm är en vagn i ett tåg
+     PICTURE: själva skärmarna, host först och lagens telefoner efter
+     COLOUR and TYPE: samma nattblå och signalgula som appen, systemtypsnitt
+     LAYOUT: smal rubrikrad, sedan en vågrätt rullande rad med skärmar */
+  :root { color-scheme: dark; --bg: #0b111c; --panel: #17223a; --line: #2c3d63; --ink: #eef2fa; --muted: #9aa8c4; --accent: #f5a524; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow-x: clip; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 14px max(2vw, 14px); border-bottom: 1px solid var(--line); }
+  .bar h1 { margin: 0; font-size: 20px; }
+  .bar p { margin: 0; color: var(--muted); font-size: 14px; flex: 1 1 320px; }
+  button { font: inherit; font-size: 15px; cursor: pointer; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 9px 14px; min-height: 40px; white-space: nowrap; }
+  button:hover:not(:disabled) { filter: brightness(1.2); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.acc { background: var(--accent); border-color: var(--accent); color: #1b1200; font-weight: 650; }
+  .tools { display: flex; gap: 8px; flex-wrap: wrap; }
+  .track { display: flex; gap: 18px; overflow-x: auto; scroll-padding-inline: max(2vw, 14px); padding: 18px max(2vw, 14px) 26px; scroll-snap-type: x proximity; align-items: flex-start; }
+  .car { flex: none; scroll-snap-align: start; display: flex; flex-direction: column; gap: 8px; }
+  .car .lab { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+  .car .lab b { color: var(--ink); font-weight: 650; }
+  .car .tag { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--accent); color: #1b1200; font-weight: 700; }
+  iframe { display: block; border: 1px solid var(--line); background: #0f1724; border-radius: 18px; }
+  .host iframe { width: min(620px, 92vw); height: min(820px, calc(100vh - 150px)); min-height: 560px; }
+  .phone iframe { width: 360px; height: min(740px, calc(100vh - 150px)); min-height: 560px; border-width: 8px; border-color: #222c40; border-radius: 30px; }
+  @media (max-width: 600px) { .phone iframe { width: 86vw; } }
+  @media (prefers-reduced-motion: no-preference) { .car.new { animation: roll .35s ease-out; } }
+  @keyframes roll { from { transform: translateX(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+</style>
+</head>
+<body>
+<div class="bar">
+  <h1>🚂 På spåret – testläge</h1>
+  <p>Hosten och lagens telefoner visas sida vid sida. Skapa en grupp som host, så fylls koden i hos lagen. Allt nollställs om du laddar om sidan.</p>
+  <div class="tools">
+    <button id="add">+ Lägg till lag</button>
+    <button id="remove">− Ta bort lag</button>
+    <button id="reset" class="acc">Börja om</button>
+  </div>
+</div>
+<div class="track" id="track"></div>
+
+<script src="engine.js"></script>
+<script>
+{
+  const MAX = 8;
+  let engine, games, lastCode = '';
+  const subs = new Map(); // key -> {win, n, code, token, pid}
+  const track = document.getElementById('track');
+  let phones = 0, frameSeq = 0;
+
+  function isOnline(code, pid) { for (const s of subs.values()) if (s.code === code && s.pid === pid) return true; return false; }
+  function fresh() { games = {}; engine = PaSparetEngine.createEngine(games, { isOnline }); subs.clear(); lastCode = ''; }
+
+  function post(win, m) { try { win.postMessage(Object.assign({ pas: 1 }, m), '*'); } catch {} }
+  function push(code) {
+    for (const s of subs.values()) {
+      if (s.code !== code) continue;
+      post(s.win, { type: 'view', n: s.n, view: engine.viewFor(code, s.token) || { role: 'kicked' } });
+    }
+  }
+
+  window.addEventListener('message', e => {
+    const m = e.data;
+    if (!m || !m.pas || !e.source) return;
+    const win = e.source;
+    if (m.type === 'call') {
+      try {
+        const { code, result, silent } = engine.perform(m.action, m.payload || {});
+        post(win, { type: 'result', n: m.n, ok: true, data: result });
+        if (silent) return;
+        if (m.action === 'create') { lastCode = code; frames().forEach(f => f.dataset.role === 'phone' && post(f.contentWindow, { type: 'prefill', code })); }
+        push(code);
+      } catch (err) {
+        post(win, { type: 'result', n: m.n, ok: false, error: err.status ? err.message : 'Något gick fel.' });
+        if (!err.status) console.error(err);
+      }
+    } else if (m.type === 'sub') {
+      const a = engine.auth(m.code, m.token);
+      if (!a) return post(win, { type: 'gone', n: m.n });
+      subs.set(win, { win, n: m.n, code: a.g.code, token: m.token, pid: a.pid });
+      push(a.g.code);
+    } else if (m.type === 'unsub') {
+      const s = subs.get(win);
+      if (s && s.n === m.n) { subs.delete(win); push(s.code); }
+    }
+  });
+
+  setInterval(() => { if (engine) engine.tick().forEach(push); }, 250);
+
+  function frames() { return [...track.querySelectorAll('iframe')]; }
+  function addCar(role, label, name) {
+    const car = document.createElement('div');
+    car.className = 'car new ' + role;
+    const id = 'f' + (++frameSeq);
+    car.innerHTML = `<div class="lab"></div><iframe title=""></iframe>`;
+    const lab = car.querySelector('.lab');
+    lab.innerHTML = role === 'host' ? '<span class="tag">HOST</span><b>Din skärm</b>' : '<b></b><span>telefon</span>';
+    if (role !== 'host') lab.querySelector('b').textContent = label;
+    const f = car.querySelector('iframe');
+    f.title = role === 'host' ? 'Hostens skärm' : label;
+    f.dataset.role = role;
+    f.addEventListener('load', () => { if (role === 'phone' && lastCode) post(f.contentWindow, { type: 'prefill', code: lastCode }); });
+    f.src = 'app.html#' + new URLSearchParams({ id, role, name: name || '' });
+    track.appendChild(car);
+    return car;
+  }
+  function addPhone() {
+    if (phones >= MAX) return;
+    phones++;
+    addCar('phone', 'Lag ' + phones, 'Lag ' + phones);
+    sync();
+  }
+  function removePhone() {
+    const cars = track.querySelectorAll('.car.phone');
+    if (!cars.length) return;
+    const car = cars[cars.length - 1];
+    const s = subs.get(car.querySelector('iframe').contentWindow);
+    if (s) { subs.delete(s.win); push(s.code); }
+    car.remove(); phones--; sync();
+  }
+  function sync() {
+    document.getElementById('add').disabled = phones >= MAX;
+    document.getElementById('remove').disabled = phones === 0;
+  }
+  function reset() {
+    fresh(); track.innerHTML = ''; phones = 0;
+    addCar('host');
+    addPhone(); addPhone(); addPhone();
+  }
+
+  document.getElementById('add').onclick = () => { addPhone(); track.lastElementChild.scrollIntoView({ behavior: 'smooth', inline: 'end', block: 'nearest' }); };
+  document.getElementById('remove').onclick = removePhone;
+  document.getElementById('reset').onclick = reset;
+  reset();
+}
+</script>
+</body>
+</html>

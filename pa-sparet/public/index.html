@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>På spåret</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚂</text></svg>">
+<style>
+  :root {
+    --bg: #0f1724; --panel: #17223a; --panel2: #1e2c4a; --line: #2c3d63;
+    --text: #eef2fa; --muted: #9aa8c4; --accent: #f5a524; --accent-ink: #1b1200;
+    --ok: #2fbf71; --bad: #e5484d; --radius: 14px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 820px; margin: 0 auto; padding: 20px 16px 60px; }
+  header.top { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+  header.top h1 { font-size: 22px; margin: 0; letter-spacing: .3px; }
+  header.top .sub { color: var(--muted); font-size: 14px; }
+  header.top .spacer { flex: 1; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; }
+  .card h2 { margin: 0 0 12px; font-size: 18px; }
+  .muted { color: var(--muted); }
+  .small { font-size: 14px; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 10px 0 6px; }
+  input[type=text] { width: 100%; padding: 12px 14px; font-size: 17px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  input[type=text]:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  button { font: inherit; cursor: pointer; white-space: nowrap; border-radius: 10px; border: 1px solid var(--line); background: var(--panel2); color: var(--text); padding: 10px 16px; }
+  button:hover:not(:disabled) { filter: brightness(1.15); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 650; }
+  button.big { padding: 14px 20px; font-size: 18px; width: 100%; }
+  button.ok { background: var(--ok); border-color: var(--ok); color: #04140b; }
+  button.bad { background: var(--bad); border-color: var(--bad); color: #fff; }
+  button.ghost { background: transparent; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  @media (max-width: 640px) { .grid2 { grid-template-columns: 1fr; } }
+  .code { font: 700 40px/1 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 6px; color: var(--accent); }
+  .linkbox { display: flex; gap: 8px; margin-top: 10px; }
+  .linkbox input { font-size: 14px; }
+  ul.plain { list-style: none; padding: 0; margin: 0; }
+  ul.plain li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  ul.plain li:last-child { border-bottom: none; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); flex: none; }
+  .dot.on { background: var(--ok); }
+  .grow { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .levels { display: flex; gap: 10px; justify-content: center; margin: 8px 0 4px; }
+  .lvl { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font: 800 24px/1 system-ui; border: 2px solid var(--line); color: var(--muted); background: var(--bg); transition: all .2s; }
+  .lvl.past { opacity: .35; text-decoration: line-through; }
+  .lvl.now { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); transform: scale(1.18); box-shadow: 0 0 0 6px rgba(245,165,36,.18); }
+  .lvl.mine { border-color: var(--ok); color: var(--ok); }
+  @media (max-width: 420px) { .lvl { width: 52px; height: 52px; font-size: 20px; } .levels { gap: 6px; } }
+  .bigpts { text-align: center; margin: 14px 0 6px; }
+  .bigpts .n { font: 800 72px/1 system-ui; color: var(--accent); }
+  .bigpts .l { color: var(--muted); }
+  .locked { text-align: center; padding: 18px; border-radius: 12px; background: rgba(47,191,113,.12); border: 1px solid rgba(47,191,113,.45); }
+  .locked .ans { font-size: 24px; font-weight: 700; margin: 6px 0; overflow-wrap: anywhere; }
+  .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 13px; font-weight: 650; background: var(--panel2); border: 1px solid var(--line); white-space: nowrap; }
+  .pill.acc { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .pill.ok { background: rgba(47,191,113,.18); border-color: var(--ok); color: #8ff0bb; }
+  .pill.bad { background: rgba(229,72,77,.16); border-color: var(--bad); color: #ffb0b2; }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 9px 6px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 13px; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .rank1 td { color: var(--accent); font-weight: 700; }
+  .err { background: rgba(229,72,77,.16); border: 1px solid var(--bad); color: #ffd0d1; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; }
+  .hostonly { font-size: 12px; color: var(--muted); }
+  details summary { cursor: pointer; color: var(--muted); }
+  .hidden { display: none !important; }
+  textarea { width: 100%; padding: 12px 14px; font: inherit; font-size: 15px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); resize: vertical; }
+  textarea:focus, input[type=number]:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  input[type=number] { padding: 10px 12px; font-size: 16px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); }
+  .timer { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; border-radius: 12px; background: rgba(245,165,36,.12); border: 1px solid rgba(245,165,36,.5); margin-bottom: 12px; }
+  .timer .t { font: 800 30px/1 system-ui; font-variant-numeric: tabular-nums; color: var(--accent); }
+  .timer .clock { font-size: 22px; }
+  .timer .note { flex: 1 1 180px; font-size: 13px; color: var(--muted); }
+  .timer.urgent { background: rgba(229,72,77,.16); border-color: var(--bad); }
+  .timer.urgent .t { color: #ff8a8d; }
+  ol.clues { list-style: none; padding: 0; margin: 0; }
+  ol.clues li { display: flex; gap: 10px; align-items: flex-start; padding: 9px 0; border-bottom: 1px solid var(--line); color: var(--muted); }
+  ol.clues li:last-child { border-bottom: none; }
+  ol.clues li.cur { color: var(--text); font-size: 18px; font-weight: 600; }
+  .qbox { margin-top: 16px; padding: 14px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); }
+  .qbox .qtext { font-size: 18px; margin: 4px 0 10px; }
+  .answer { color: var(--muted); }
+  .answer b { color: var(--ok); }
+  ol.qlist { padding-left: 22px; margin: 0; }
+  ol.qlist > li { padding: 8px 0; border-bottom: 1px solid var(--line); }
+  ol.qlist > li.cur { color: var(--accent); }
+  ol.qlist ul { list-style: none; padding: 0; margin: 4px 0 0; font-size: 14px; color: var(--muted); }
+  ol.qlist .lv { display: inline-block; width: 24px; font-weight: 700; color: var(--text); }
+  .bad-t { color: #ff8a8d; }
+  .modal { position: fixed; inset: 0; background: rgba(5,9,18,.6); display: grid; place-items: center; padding: 16px; z-index: 10; }
+  .dialog { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; max-width: 380px; width: 100%; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+  .dialog p { margin: 0 0 16px; font-size: 17px; }
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: var(--panel2); border: 1px solid var(--line); padding: 10px 16px; border-radius: 10px; }
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="toast" class="toast hidden"></div>
+
+<script>
+'use strict';
+const SIM = window.PA_SPARET_SIM || null; // testläget i Claude sätter detta
+const LS_KEY = 'pasparet.sessions' + (SIM ? '.' + SIM.id : '');
+const $app = document.getElementById('app');
+let session = null;       // {code, token, role}
+let state = null;         // senaste vy från servern
+let unsubscribe = null;   // stänger realtidsanslutningen
+let error = '';
+let draft = '';           // spelarens påbörjade svar (överlever omritning)
+let draftKey = '';        // vilken destination utkastet hör till
+let draftSent = '';       // senast skickade utkast
+let draftTimer = null;
+let qText = '';           // hostens inklistrade frågedokument
+const openDetails = new Set();
+let prefillCode = '';     // kod som testläget fyller i
+
+// ---------- Hjälpfunktioner ----------
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function sessions() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch { return {}; } }
+function storeSessions(all) { try { localStorage.setItem(LS_KEY, JSON.stringify(all)); } catch {} }
+function saveSession(s) { const all = sessions(); all[s.code] = { ...s, at: Date.now() }; storeSessions(all); }
+function forgetSession(code) { const all = sessions(); delete all[code]; storeSessions(all); }
+function nav(path) { if (SIM) return; try { history.replaceState(null, '', path); } catch {} }
+function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 2200); }
+const inviteLink = code => SIM ? `https://din-adress.se/join/${code}` : `${location.origin}/join/${code}`;
+
+// Egen bekräftelseruta (fungerar överallt, även där webbläsarens confirm() är avstängd).
+function ask(message, okLabel = 'Ja') {
+  return new Promise(resolve => {
+    const wrap = document.createElement('div');
+    wrap.className = 'modal';
+    wrap.innerHTML = `<div class="dialog" role="dialog" aria-modal="true"><p></p><div class="row" style="justify-content:flex-end">
+      <button type="button" data-no>Avbryt</button><button type="button" class="primary" data-yes></button></div></div>`;
+    wrap.querySelector('p').textContent = message;
+    wrap.querySelector('[data-yes]').textContent = okLabel;
+    const done = v => { wrap.remove(); document.removeEventListener('keydown', onKey); resolve(v); };
+    const onKey = e => { if (e.key === 'Escape') done(false); };
+    wrap.querySelector('[data-no]').onclick = () => done(false);
+    wrap.querySelector('[data-yes]').onclick = () => done(true);
+    wrap.onclick = e => { if (e.target === wrap) done(false); };
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(wrap);
+    wrap.querySelector('[data-yes]').focus();
+  });
+}
+
+// ---------- Kommunikation med servern ----------
+// Riktiga servern: fetch + Server-Sent Events. Testläget byter ut detta mot SIM.transport.
+const httpTransport = {
+  async call(action, payload) {
+    const r = await fetch('/api/' + action, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || 'Något gick fel.');
+    return data;
+  },
+  subscribe(code, token, onView, onGone) {
+    let closed = false;
+    let es;
+    const open = () => {
+      es = new EventSource(`/events?code=${encodeURIComponent(code)}&token=${encodeURIComponent(token)}`);
+      es.onmessage = ev => onView(JSON.parse(ev.data));
+      es.onerror = async () => {
+        // Vid nätverksavbrott försöker webbläsaren själv igen. Om anslutningen stängts helt
+        // kontrollerar vi om gruppen fortfarande finns innan vi ger upp.
+        if (closed || es.readyState !== EventSource.CLOSED) return;
+        const r = await fetch(`/api/check?code=${encodeURIComponent(code)}&token=${encodeURIComponent(token)}`).catch(() => null);
+        if (closed) return;
+        if (r && r.status === 401) onGone();
+        else setTimeout(() => { if (!closed) open(); }, 2000);
+      };
+    };
+    open();
+    return () => { closed = true; es.close(); };
+  },
+};
+const transport = SIM ? SIM.transport : httpTransport;
+
+function api(action, body = {}) {
+  const payload = session ? { code: session.code, token: session.token, ...body } : body;
+  return transport.call(action, payload);
+}
+async function act(action, body) {
+  try { error = ''; await api(action, body); }
+  catch (e) { error = e.message; render(); }
+}
+
+// ---------- Utkast och timer ----------
+function sendDraft() {
+  clearTimeout(draftTimer); draftTimer = null;
+  if (!session || state?.role !== 'player' || draft === draftSent) return;
+  draftSent = draft;
+  api('draft', { text: draft }).catch(() => {});
+}
+function queueDraft() { clearTimeout(draftTimer); draftTimer = setTimeout(sendDraft, 250); }
+const fmtTime = ms => { const t = Math.max(0, Math.ceil(ms / 1000)); return Math.floor(t / 60) + ':' + String(t % 60).padStart(2, '0'); };
+function timerBox(t, note) {
+  if (!t) return '';
+  return `<div class="timer" data-deadline="${t.deadline}"><span class="clock">⏱</span><span class="t">${fmtTime(t.deadline - Date.now())}</span><span class="note">${note}</span></div>`;
+}
+setInterval(() => {
+  document.querySelectorAll('[data-deadline]').forEach(el => {
+    const left = Number(el.dataset.deadline) - Date.now();
+    el.querySelector('.t').textContent = left > 0 ? fmtTime(left) : 'Tiden är ute!';
+    el.classList.toggle('urgent', left <= 5000);
+    if (left <= 0) sendDraft(); // skicka sista bokstäverna direkt
+  });
+}, 200);
+
+// ---------- Navigering ----------
+function enterGame(s) {
+  session = s; saveSession(s);
+  nav('/spel/' + s.code);
+  connect();
+}
+function disconnect() { if (unsubscribe) unsubscribe(); unsubscribe = null; }
+function leave() {
+  disconnect();
+  session = null; state = null; error = '';
+  nav('/');
+  render();
+}
+function dropSession(message) {
+  if (!session) return;
+  forgetSession(session.code); disconnect();
+  session = null; state = null; error = message;
+  nav('/'); render();
+}
+function connect() {
+  disconnect();
+  state = null; render();
+  const mySession = session;
+  unsubscribe = transport.subscribe(session.code, session.token,
+    view => {
+      if (session !== mySession) return;
+      if (view.role === 'kicked') return dropSession('Hosten tog bort dig från gruppen.');
+      const d = view.destination;
+      if (d && d.timer) d.timer.deadline = Date.now() + d.timer.remainingMs;
+      if (view.role === 'player') {
+        const key = view.code + ':' + view.destinationNumber;
+        if (key !== draftKey) { draftKey = key; draft = (d && d.myDraft) || ''; draftSent = draft; }
+      }
+      state = view; render();
+    },
+    () => { if (session === mySession) dropSession('Gruppen finns inte längre.'); });
+}
+
+// ---------- Startsida ----------
+function renderHome() {
+  const joinCode = prefillCode || (SIM ? '' : (location.pathname.match(/^\/join\/([A-Za-z0-9]+)/) || [])[1] || '');
+  const mine = Object.values(sessions()).sort((a, b) => b.at - a.at).slice(0, 5);
+  $app.innerHTML = `
+    <header class="top"><span style="font-size:30px">🚂</span><div><h1>På spåret</h1><div class="sub">Gissa resmålet – 10, 8, 6, 4 eller 2 poäng</div></div></header>
+    ${error ? `<div class="err">${esc(error)}</div>` : ''}
+    <div class="${SIM ? '' : 'grid2'}">
+      ${SIM && SIM.role === 'host' ? '' : `      <form class="card" id="joinForm">
+        <h2>Gå med i en grupp</h2>
+        <label for="jcode">Gruppkod</label>
+        <input type="text" id="jcode" maxlength="5" autocomplete="off" style="text-transform:uppercase;letter-spacing:3px" value="${esc(joinCode.toUpperCase())}" placeholder="T.ex. K7PQR" required>
+        <label for="jname">Ditt namn eller lagnamn</label>
+        <input type="text" id="jname" maxlength="30" autocomplete="nickname" placeholder="T.ex. Lag Norrland" value="${esc(SIM ? SIM.name : '')}" required>
+        <div style="margin-top:14px"><button class="primary big" type="submit">Gå med</button></div>
+      </form>`}
+      ${SIM && SIM.role === 'phone' ? '' : `<form class="card" id="hostForm">
+        <h2>Hosta en omgång</h2>
+        <p class="muted small" style="margin-top:0">Du skapar en grupp och får en kod och en länk att skicka till spelarna. Du läser frågorna själv, appen håller koll på svar och poäng.</p>
+        <label for="htitle">Namn på kvällen (valfritt)</label>
+        <input type="text" id="htitle" maxlength="60" placeholder="På spåret hos Sten">
+        <div style="margin-top:14px"><button class="big" type="submit">Skapa grupp</button></div>
+      </form>`}
+    </div>
+    ${mine.length ? `<div class="card"><h2>Fortsätt där du var</h2><ul class="plain">${mine.map(s => `
+      <li><span class="grow"><b>${esc(s.code)}</b> <span class="muted small">som ${s.role === 'host' ? 'host' : 'spelare'}</span></span>
+      <button data-resume="${esc(s.code)}">Öppna</button></li>`).join('')}</ul></div>` : ''}
+  `;
+  if (joinCode && !SIM) document.getElementById('jname').focus();
+  if (document.getElementById('joinForm')) document.getElementById('joinForm').onsubmit = async e => {
+    e.preventDefault();
+    try { error = ''; const r = await api('join', { code: jcode.value, name: jname.value }); enterGame(r); }
+    catch (err) { error = err.message; render(); }
+  };
+  if (document.getElementById('hostForm')) document.getElementById('hostForm').onsubmit = async e => {
+    e.preventDefault();
+    try { error = ''; const r = await api('create', { title: htitle.value }); enterGame(r); }
+    catch (err) { error = err.message; render(); }
+  };
+  $app.querySelectorAll('[data-resume]').forEach(b => b.onclick = () => enterGame(sessions()[b.dataset.resume]));
+}
+
+// ---------- Gemensamma delar ----------
+function header() {
+  return `<header class="top"><span style="font-size:28px">🚂</span>
+    <div><h1>${esc(state.title)}</h1><div class="sub">Grupp <b>${esc(state.code)}</b> · ${state.role === 'host' ? 'Du är host' : 'Du spelar som <b>' + esc(state.me.name) + '</b>'}</div></div>
+    <span class="spacer"></span><button class="ghost small" id="leaveBtn">Lämna</button></header>
+    ${error ? `<div class="err">${esc(error)}</div>` : ''}`;
+}
+function levelsBar(d, mineLevel) {
+  return `<div class="levels">${state.levels.map((l, i) => {
+    let cls = 'lvl';
+    if (d.phase === 'playing') { if (i < d.levelIdx) cls += ' past'; if (i === d.levelIdx) cls += ' now'; }
+    else cls += ' past';
+    if (mineLevel === l) cls += ' mine';
+    return `<div class="${cls}">${l}</div>`;
+  }).join('')}</div>`;
+}
+function bindCommon() {
+  const lb = document.getElementById('leaveBtn');
+  if (lb) lb.onclick = leave; // man kan alltid komma tillbaka via "Fortsätt där du var"
+  $app.querySelectorAll('[data-act]').forEach(b => b.onclick = async () => {
+    const body = b.dataset.body ? JSON.parse(b.dataset.body) : undefined;
+    if (b.dataset.confirm && !(await ask(b.dataset.confirm))) return;
+    act(b.dataset.act, body);
+  });
+  $app.querySelectorAll('[data-copy]').forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(b.dataset.copy); toast('Kopierat!'); } catch { toast('Markera och kopiera texten'); }
+  });
+}
+
+// ---------- Spelarvy ----------
+function renderPlayer() {
+  const d = state.destination;
+  let body = '';
+  if (state.status === 'lobby') {
+    body = `<div class="card" style="text-align:center">
+      <h2>Du är med! 🎉</h2>
+      <p class="muted">Väntar på att hosten startar spelet.</p>
+      <p class="small muted">Med i gruppen (${state.playerCount}):</p>
+      <p>${state.playerNames.map(n => `<span class="pill" style="margin:3px">${esc(n)}</span>`).join('')}</p>
+    </div>`;
+  } else if (state.status === 'finished') {
+    body = `<div class="card" style="text-align:center"><h2>Spelet är slut 🏁</h2><p class="muted">Tack för resan! Hosten berättar hur det gick.</p></div>`;
+  } else if (d) {
+    const mine = d.myAnswer;
+    let action;
+    if (mine) {
+      action = `<div class="locked"><div class="muted small">${mine.auto ? 'Tiden tog slut – ert svar skickades in på' : 'Ert svar är låst på'}</div>
+        <div class="pill acc" style="font-size:16px;margin:6px 0">${mine.level} poäng</div>
+        <div class="ans">${esc(mine.text)}</div>
+        <div class="muted small">Ni kan inte svara igen på den här destinationen.</div></div>`;
+    } else if (d.phase === 'playing') {
+      action = `<form id="lockForm">
+        <label for="ans">Vart är vi på väg?</label>
+        <input type="text" id="ans" maxlength="80" autocomplete="off" placeholder="Skriv resmålet" value="${esc(draft)}">
+        <div style="margin-top:12px"><button class="primary big" type="submit">Lås in svar på ${d.level} poäng</button></div>
+        <p class="muted small" style="text-align:center;margin:10px 0 0">Ni har ett försök per destination.</p>
+      </form>`;
+    } else {
+      action = `<div class="locked" style="background:rgba(229,72,77,.1);border-color:rgba(229,72,77,.4)"><div class="ans" style="font-size:20px">Inget svar låst</div><div class="muted small">Destinationen är stängd.</div></div>`;
+    }
+    body = `<div class="card">
+      <div class="row"><h2 class="grow" style="margin:0">Destination ${state.destinationNumber}</h2>
+        ${d.phase === 'playing' ? '<span class="pill ok">Pågår</span>' : '<span class="pill">Stängd</span>'}</div>
+      ${d.phase === 'playing' ? `<div class="bigpts"><div class="n">${d.level}</div><div class="l">poäng just nu</div></div>` : `<p class="muted" style="text-align:center">Hosten rättar svaren. Nästa destination kommer snart.</p>`}
+      ${levelsBar(d, mine?.level)}
+      ${d.phase === 'playing' && !mine && d.timer ? '<div style="margin-top:16px">' + timerBox(d.timer, d.levelIdx < state.levels.length - 1 ? `När tiden är slut går vi vidare till ${state.levels[d.levelIdx + 1]} poäng.` : 'Sista chansen! När tiden är slut skickas det ni skrivit in automatiskt.') + '</div>' : ''}
+    </div>
+    ${cluesCard(d.clues, d.levelIdx, d.phase === 'playing')}
+    <div class="card">${action}</div>`;
+  }
+  $app.innerHTML = header() + body;
+  bindCommon();
+  const f = document.getElementById('lockForm');
+  if (f) {
+    const inp = document.getElementById('ans');
+    inp.oninput = () => { draft = inp.value; queueDraft(); };
+    if (document.activeElement === document.body) inp.focus();
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const text = inp.value.trim();
+      if (!text) { error = 'Skriv vart ni tror att resan går.'; render(); return; }
+      clearTimeout(draftTimer);
+      try { error = ''; await api('lock', { text }); draft = ''; draftSent = ''; }
+      catch (err) { error = err.message; render(); }
+    };
+  }
+}
+
+function cluesCard(clues, levelIdx, live) {
+  if (!clues || !clues.length || !clues.some(c => c.text)) return '';
+  return `<div class="card"><h2>Ledtrådar</h2><ol class="clues">${clues.map((c, i) => `
+    <li class="${live && i === levelIdx ? 'cur' : ''}"><span class="pill ${live && i === levelIdx ? 'acc' : ''}">${c.level} p</span><span class="grow">${c.text ? esc(c.text) : '<span class="muted">Ingen ledtråd inläst</span>'}</span></li>`).reverse().join('')}</ol></div>`;
+}
+
+// ---------- Hostvy ----------
+function scoreboard(players) {
+  const sorted = [...players].sort((a, b) => b.score - a.score);
+  let rank = 0, prev = null;
+  return `<table><thead><tr><th>#</th><th>Lag</th><th class="num">Poäng</th></tr></thead><tbody>
+    ${sorted.map((p, i) => { if (p.score !== prev) { rank = i + 1; prev = p.score; } return `<tr class="${rank === 1 && p.score > 0 ? 'rank1' : ''}"><td>${rank}</td><td>${esc(p.name)}</td><td class="num">${p.score}</td></tr>`; }).join('')}
+  </tbody></table>`;
+}
+function renderHost() {
+  const d = state.destination;
+  const link = inviteLink(state.code);
+  let body = '';
+
+  if (state.status === 'lobby') {
+    const n = state.players.length;
+    const onlineN = state.players.filter(p => p.online).length;
+    body = `<div class="card">
+        <h2>Bjud in spelare</h2>
+        <div class="row"><div class="code grow">${esc(state.code)}</div><button data-copy="${esc(state.code)}">Kopiera kod</button></div>
+        <div class="linkbox"><input type="text" readonly value="${esc(link)}" onclick="this.select()"><button class="primary" data-copy="${esc(link)}">Kopiera länk</button></div>
+        <p class="muted small" style="margin-bottom:0">Skicka länken, eller låt spelarna gå till startsidan och skriva in koden.</p>
+      </div>
+      <div class="card">
+        <div class="row"><h2 class="grow" style="margin:0">I gruppen (${n})</h2><span class="muted small">${onlineN} uppkopplade</span></div>
+        ${n ? `<ul class="plain" style="margin-top:8px">${state.players.map(p => `<li><span class="dot ${p.online ? 'on' : ''}"></span><span class="grow">${esc(p.name)}</span>
+          <button class="ghost small" data-act="kick" data-body='${esc(JSON.stringify({ playerId: p.id }))}' data-confirm="Ta bort ${esc(p.name)} från gruppen?">Ta bort</button></li>`).join('')}</ul>`
+             : '<p class="muted">Ingen har gått med än.</p>'}
+        <div style="margin-top:14px"><button class="primary big" data-act="start" ${n ? '' : 'disabled'} data-confirm="Starta spelet? Ingen fler kan gå med efter det.">Alla är med – starta spelet</button></div>
+      </div>
+      ${questionsCard(false)}`;
+  } else if (state.status === 'finished') {
+    body = `<div class="card"><h2>Slutställning 🏁</h2>${scoreboard(state.players)}</div>${historyCard()}`;
+  } else if (d) {
+    const answers = d.answers;
+    const lockedN = answers.filter(a => a.locked).length;
+    let main = '';
+    if (d.phase === 'playing') {
+      const last = d.levelIdx >= state.levels.length - 1;
+      main = `<div class="card">
+        <div class="row"><h2 class="grow" style="margin:0">Destination ${state.destinationNumber}</h2><span class="pill">${lockedN}/${answers.length} har låst</span></div>
+        <div class="bigpts"><div class="n">${d.level}</div><div class="l">poäng – ${d.question ? 'ledtråd' : 'läs fråga'} ${d.levelIdx + 1} av 5</div></div>
+        ${levelsBar(d)}
+        ${d.question ? `<div class="qbox"><div class="muted small">Ledtråden spelarna ser nu</div><div class="qtext">${d.question.clues[d.levelIdx] ? esc(d.question.clues[d.levelIdx]) : '<span class="muted">Ingen ledtråd inläst för den här nivån</span>'}</div>
+          <div class="answer">Rätt svar: <b>${d.question.answer ? esc(d.question.answer) : '–'}</b> <span class="hostonly">· bara du ser detta</span></div></div>` : ''}
+        <div class="row" style="margin-top:18px">
+          ${last ? '' : `<button class="primary grow" data-act="nextLevel">Nästa nivå: ${state.levels[d.levelIdx + 1]} poäng →</button>`}
+          <button class="${last ? 'primary grow' : ''}" data-act="closeDestination" ${last ? '' : `data-confirm="Stänga destinationen nu? Lag som inte låst något svar får inte svara mer."`}>Stäng och rätta</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Timer</h2>
+        ${d.timer ? `${timerBox(d.timer, last ? 'Vid noll skickas allas påbörjade svar in och destinationen stängs.' : `Vid noll går spelet vidare till ${state.levels[d.levelIdx + 1]} poäng.`)}
+          <button data-act="stopTimer">Stoppa timern</button>`
+        : `<p class="muted small" style="margin-top:0">${last ? 'På 2 poäng: när tiden är slut låses det varje lag har skrivit in, och destinationen stängs för rättning.' : `När tiden är slut går spelet vidare till ${state.levels[d.levelIdx + 1]} poäng. Inget skickas in.`}</p>
+          <div class="row">${[10, 30, 60].map(sec => `<button data-act="startTimer" data-body='{"seconds":${sec}}'>${sec} s</button>`).join('')}
+            <form id="timerForm" class="row" style="gap:6px"><input type="number" id="tsec" min="3" max="600" placeholder="sek" style="width:90px"><button type="submit">Starta</button></form></div>`}
+      </div>
+      <div class="card"><h2>Inlåsta svar <span class="hostonly">· bara du ser detta</span></h2>
+        <ul class="plain">${answers.map(a => `<li><span class="grow"><b>${esc(a.name)}</b><br>${a.locked ? esc(a.text) + (a.auto ? ' <span class="muted small">· ⏱</span>' : '') : '<span class="muted">Inget svar än</span>'}</span>${a.locked ? `<span class="pill acc">${a.level} p</span>` : ''}</li>`).join('')}</ul>
+      </div>`;
+    } else if (d.phase === 'judging') {
+      const pending = answers.some(a => a.locked && a.correct === null);
+      main = `<div class="card">
+        <div class="row"><h2 class="grow" style="margin:0">Rätta destination ${state.destinationNumber}</h2><span class="hostonly">bara du ser detta</span></div>
+        ${d.question && d.question.answer ? `<div class="answer" style="margin-top:8px">Rätt svar: <b>${esc(d.question.answer)}</b> <span class="muted small">· exakt rätt stavade svar är förmarkerade</span></div>` : ''}
+        <ul class="plain" style="margin-top:8px">${answers.map(a => {
+          if (!a.locked) return `<li><span class="grow"><b>${esc(a.name)}</b><br><span class="muted">Svarade inte</span></span><span class="pill">0 p</span></li>`;
+          return `<li><span class="grow"><b>${esc(a.name)}</b> <span class="pill acc">${a.level} p</span><br>${esc(a.text)}${a.auto ? ' <span class="muted small">· ⏱ skickades när tiden tog slut</span>' : ''}</span>
+            <button class="${a.correct === true ? 'ok' : ''}" data-act="judge" data-body='${esc(JSON.stringify({ playerId: a.playerId, correct: true }))}'>✓ Rätt</button>
+            <button class="${a.correct === false ? 'bad' : ''}" data-act="judge" data-body='${esc(JSON.stringify({ playerId: a.playerId, correct: false }))}'>✗ Fel</button></li>`;
+        }).join('')}</ul>
+        <div class="row" style="margin-top:14px">
+          <button class="primary grow" data-act="award" ${pending ? 'disabled' : ''}>Dela ut poäng</button>
+          <button class="ghost" data-act="reopenDestination">Öppna igen</button>
+        </div>
+        ${pending ? '<p class="muted small" style="margin-bottom:0">Markera alla svar som rätt eller fel för att dela ut poängen.</p>' : ''}
+      </div>`;
+    } else {
+      main = `<div class="card">
+        <h2>Destination ${state.destinationNumber} klar</h2>
+        <ul class="plain">${answers.map(a => `<li><span class="grow"><b>${esc(a.name)}</b><br><span class="muted small">${a.locked ? esc(a.text) + ' · ' + a.level + ' p' : 'Svarade inte'}</span></span>
+          ${a.correct ? `<span class="pill ok">+${a.level}</span>` : '<span class="pill bad">0</span>'}</li>`).join('')}</ul>
+        <div class="row" style="margin-top:14px">
+          <button class="primary grow" data-act="nextDestination">Nästa destination →</button>
+          <button data-act="finish" data-confirm="Avsluta spelet och visa slutställningen?">Avsluta spelet</button>
+        </div>
+      </div>`;
+    }
+    body = main + `<div class="card"><h2>Poängställning <span class="hostonly">· bara du ser detta</span></h2>${scoreboard(state.players)}</div>` + historyCard() + questionsCard(true);
+  }
+  $app.innerHTML = header() + body;
+  bindCommon();
+  const tf = document.getElementById('timerForm');
+  if (tf) tf.onsubmit = e => { e.preventDefault(); act('startTimer', { seconds: Number(document.getElementById('tsec').value) }); };
+  const qt = document.getElementById('qtext');
+  if (qt) qt.oninput = () => { qText = qt.value; };
+  const qi = document.getElementById('qImport');
+  if (qi) qi.onclick = async () => {
+    if (!qText.trim()) { error = 'Klistra in ditt dokument i rutan först.'; render(); return; }
+    try { error = ''; const r = await api('importQuestions', { text: qText }); toast(`${r.count} destinationer inlästa`); }
+    catch (err) { error = err.message; render(); }
+  };
+}
+function questionsCard(inGame) {
+  const qs = state.questions || [];
+  const current = state.destinationNumber - 1;
+  const preview = qs.length ? `<ol class="qlist">${qs.map((q, i) => `<li class="${inGame && i === current ? 'cur' : ''}">
+      <div><b>${q.answer ? esc(q.answer) : '<span class="muted">Svar saknas</span>'}</b>${inGame && i === current ? ' <span class="pill acc">nu</span>' : ''}${inGame && i < current ? ' <span class="muted small">spelad</span>' : ''}</div>
+      <ul>${q.clues.map((c, j) => `<li><span class="lv">${state.levels[j]}</span> ${c ? esc(c) : '<span class="bad-t">saknas</span>'}</li>`).join('')}</ul></li>`).join('')}</ol>` : '';
+  const inner = `
+    <p class="muted small" style="margin-top:0">Klistra in ditt dokument. Varje ledtråd ska börja med poängen, och svaret står på en rad som <i>Destination 1: Paris</i> eller <i>Svar: Paris</i>. Allt efter <i>Hint</i> eller <i>Note</i> tas bort. Spelarna ser bara ledtrådarna som lästs upp, aldrig svaret.</p>
+    <textarea id="qtext" rows="7" placeholder="Destination 1: Paris&#10;10 poäng: Vi börjar resan där ...&#10;8 poäng: ...&#10;6 poäng: ...&#10;4 poäng: ...&#10;2 poäng: ...&#10;Hint: det här visas inte">${esc(qText)}</textarea>
+    <div class="row" style="margin-top:10px"><button class="primary" id="qImport">Läs in frågor</button>
+      ${qs.length ? `<button class="ghost" data-act="importQuestions" data-body='{"text":""}' data-confirm="Ta bort alla inlästa frågor?">Rensa</button>` : ''}</div>
+    ${qs.length ? `<h3 style="font-size:15px;margin:16px 0 6px">${qs.length} destinationer inlästa</h3>${preview}` : ''}`;
+  if (!inGame) return `<div class="card"><h2>Frågor <span class="hostonly">· valfritt</span></h2>${inner}</div>`;
+  return `<div class="card"><details id="qDetails"><summary>Frågor (${qs.length} inlästa)</summary>${inner}</details></div>`;
+}
+function historyCard() {
+  if (!state.history.length) return '';
+  return `<div class="card"><details id="histDetails"><summary>Tidigare destinationer (${state.history.length})</summary>
+    ${state.history.map(h => `<h3 style="font-size:15px;margin:14px 0 4px">Destination ${h.number}</h3>
+      <table><tbody>${h.results.map(r => `<tr><td>${esc(r.name)}</td><td class="muted small">${r.text ? esc(r.text) + ' (' + r.level + ' p)' : '–'}</td><td class="num">${r.points ? '+' + r.points : '0'}</td></tr>`).join('')}</tbody></table>`).join('')}
+  </details></div>`;
+}
+
+// ---------- Rendering ----------
+function render() {
+  if (!session) return renderHome();
+  if (!state) { $app.innerHTML = `<p class="muted" style="text-align:center;margin-top:80px">Ansluter…</p>`; return; }
+  // Behåll fokus och text i svarsfältet vid uppdateringar.
+  const focused = document.activeElement?.id;
+  document.querySelectorAll('details[id]').forEach(el => el.open ? openDetails.add(el.id) : openDetails.delete(el.id));
+  const scroll = window.scrollY;
+  state.role === 'host' ? renderHost() : renderPlayer();
+  openDetails.forEach(id => { const el = document.getElementById(id); if (el) el.open = true; });
+  if (window.scrollY !== scroll) window.scrollTo(0, scroll);
+  if (focused) { const el = document.getElementById(focused); if (el) { el.focus(); if (el.value !== undefined && el.setSelectionRange) { const n = el.value.length; try { el.setSelectionRange(n, n); } catch {} } } }
+}
+
+// ---------- Start ----------
+(function init() {
+  if (SIM) {
+    SIM.onPrefill = code => { prefillCode = code; if (!session) { const f = document.getElementById('jcode'); if (f && !f.value) f.value = code; } };
+    render(); return;
+  }
+  const m = location.pathname.match(/^\/spel\/([A-Za-z0-9]+)/);
+  if (m) {
+    const s = sessions()[m[1].toUpperCase()];
+    if (s) { enterGame(s); return; }
+    nav('/join/' + m[1].toUpperCase());
+  }
+  render();
+})();
+</script>
+</body>
+</html>
