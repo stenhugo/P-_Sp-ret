@@ -224,7 +224,7 @@ function createEngine(games, opts = {}) {
       const id = token().slice(0, 8);
       g.players[id] = { id, name, token: token(), score: 0 };
       g.order.push(id);
-      return { code: g.code, token: g.players[id].token, role: 'player' };
+      return { code: g.code, token: g.players[id].token, role: 'player', name };
     },
 
     kick({ g, role }, body) {

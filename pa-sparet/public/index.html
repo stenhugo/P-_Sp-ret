@@ -123,8 +123,16 @@ let prefillCode = '';     // kod som testläget fyller i
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 function sessions() { try { return JSON.parse(localStorage.getItem(LS_KEY)) || {}; } catch { return {}; } }
 function storeSessions(all) { try { localStorage.setItem(LS_KEY, JSON.stringify(all)); } catch {} }
-function saveSession(s) { const all = sessions(); all[s.code] = { ...s, at: Date.now() }; storeSessions(all); }
-function forgetSession(code) { const all = sessions(); delete all[code]; storeSessions(all); }
+// En webbläsare kan ha flera roller i samma grupp (t.ex. host i en flik och spelare i en annan),
+// så varje roll sparas under en egen nyckel.
+const sessionKey = s => s.code + ':' + String(s.token).slice(0, 12);
+function saveSession(s) { const all = sessions(); for (const k in all) if (all[k].token === s.token) delete all[k]; all[sessionKey(s)] = { ...s, at: Date.now() }; storeSessions(all); }
+function forgetSession(s) { const all = sessions(); for (const k in all) if (all[k].token === s.token) delete all[k]; storeSessions(all); }
+// Vilken roll den här fliken har. Bara fliken som skapade/gick med i gruppen öppnas direkt –
+// öppnar någon annan länken i en ny flik får de gå med som spelare (eller välja att fortsätta).
+const TAB_KEY = 'pasparet.tab';
+function tabToken() { try { return sessionStorage.getItem(TAB_KEY); } catch { return null; } }
+function setTabToken(t) { try { t ? sessionStorage.setItem(TAB_KEY, t) : sessionStorage.removeItem(TAB_KEY); } catch {} }
 function nav(path) { if (SIM) return; try { history.replaceState(null, '', path); } catch {} }
 function toast(msg) { const t = document.getElementById('toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.add('hidden'), 2200); }
 const inviteLink = code => SIM ? `https://din-adress.se/join/${code}` : `${location.origin}/join/${code}`;
@@ -214,6 +222,7 @@ setInterval(() => {
 // ---------- Navigering ----------
 function enterGame(s) {
   session = s; saveSession(s);
+  if (!SIM) setTabToken(s.token);
   nav('/spel/' + s.code);
   connect();
 }
@@ -221,12 +230,14 @@ function disconnect() { if (unsubscribe) unsubscribe(); unsubscribe = null; }
 function leave() {
   disconnect();
   session = null; state = null; error = '';
+  if (!SIM) setTabToken(null);
   nav('/');
   render();
 }
 function dropSession(message) {
   if (!session) return;
-  forgetSession(session.code); disconnect();
+  forgetSession(session); disconnect();
+  if (!SIM) setTabToken(null);
   session = null; state = null; error = message;
   nav('/'); render();
 }
@@ -252,7 +263,8 @@ function connect() {
 // ---------- Startsida ----------
 function renderHome() {
   const joinCode = prefillCode || (SIM ? '' : (location.pathname.match(/^\/join\/([A-Za-z0-9]+)/) || [])[1] || '');
-  const mine = Object.values(sessions()).sort((a, b) => b.at - a.at).slice(0, 5);
+  const all = sessions();
+  const mine = Object.keys(all).map(key => ({ key, ...all[key] })).sort((a, b) => b.at - a.at).slice(0, 5);
   $app.innerHTML = `
     <header class="top"><span style="font-size:30px">🚂</span><div><h1>På spåret</h1><div class="sub">Gissa resmålet – 10, 8, 6, 4 eller 2 poäng</div></div></header>
     ${error ? `<div class="err">${esc(error)}</div>` : ''}
@@ -274,8 +286,8 @@ function renderHome() {
       </form>`}
     </div>
     ${mine.length ? `<div class="card"><h2>Fortsätt där du var</h2><ul class="plain">${mine.map(s => `
-      <li><span class="grow"><b>${esc(s.code)}</b> <span class="muted small">som ${s.role === 'host' ? 'host' : 'spelare'}</span></span>
-      <button data-resume="${esc(s.code)}">Öppna</button></li>`).join('')}</ul></div>` : ''}
+      <li><span class="grow"><b>${esc(s.code)}</b> <span class="muted small">som ${s.role === 'host' ? 'host' : 'spelare' + (s.name ? ' (' + esc(s.name) + ')' : '')}</span></span>
+      <button data-resume="${esc(s.key)}">Öppna${s.role === 'host' ? ' som host' : ''}</button></li>`).join('')}</ul></div>` : ''}
   `;
   if (joinCode && !SIM) document.getElementById('jname').focus();
   if (document.getElementById('joinForm')) document.getElementById('joinForm').onsubmit = async e => {
@@ -533,9 +545,12 @@ function render() {
   }
   const m = location.pathname.match(/^\/spel\/([A-Za-z0-9]+)/);
   if (m) {
-    const s = sessions()[m[1].toUpperCase()];
+    // Öppna gruppen direkt bara om det är den här flikens egen roll (t.ex. efter omladdning).
+    // Annars är det någon som vill gå med: visa formuläret med koden ifylld.
+    const code = m[1].toUpperCase();
+    const s = Object.values(sessions()).find(x => x.code === code && x.token === tabToken());
     if (s) { enterGame(s); return; }
-    nav('/join/' + m[1].toUpperCase());
+    nav('/join/' + code);
   }
   render();
 })();
